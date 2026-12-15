@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+
+{% block title %}Home - QueueLess Smart Queue Management{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<div class="hero-section py-5 bg-gradient-primary text-white mb-5 shadow-sm">
+    <div class="container py-4 text-center">
+        <span class="badge bg-primary-subtle text-primary border border-primary px-3 py-2 rounded-pill mb-3 fw-semibold">
+            <span class="pulse-dot me-2"></span> Real-time Digital Queue Platform
+        </span>
+        <h1 class="display-4 fw-bold mb-3">Say Goodbye to Physical Queues</h1>
+        <p class="lead mb-4 mx-auto" style="max-width: 720px;">
+            A complete, real-time queue management system for service centres, hospitals, and banks. Book tokens instantly, track wait times live on your phone, and manage customer calling from counter desks.
+        </p>
+        <div class="d-flex justify-content-center gap-3 flex-wrap">
+            <a href="{{ url_for('customer.index') }}" class="btn btn-light btn-lg px-4 shadow-sm fw-bold text-primary rounded-pill">
+                <i class="bi bi-ticket-perforated-fill text-primary me-2"></i> Take a Queue Token
+            </a>
+            <a href="{{ url_for('main.display') }}" class="btn btn-warning btn-lg px-4 shadow-sm fw-bold text-dark rounded-pill" target="_blank">
+                <i class="bi bi-tv me-2"></i> Open Live TV Screen
+            </a>
+            <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light btn-lg px-4 rounded-pill">
+                <i class="bi bi-box-arrow-in-right me-2"></i> Sign In / Staff
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="container my-4">
+    <!-- Live Demo Quick-Access Cards -->
+    <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mb-5">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+            <div>
+                <h4 class="fw-bold mb-1"><i class="bi bi-lightning-charge-fill text-warning me-2"></i> Quick Demo Roles & Logins</h4>
+                <p class="text-muted small mb-0">Use the pre-configured demo accounts to test any part of the system immediately:</p>
+            </div>
+            <a href="{{ url_for('auth.login') }}" class="btn btn-outline-primary btn-sm rounded-pill px-3 mt-2 mt-md-0">
+                Go to Sign In <i class="bi bi-arrow-right ms-1"></i>
+            </a>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <div class="p-3 rounded-3 bg-light border">
+                    <span class="badge bg-danger mb-2">ADMIN ROLE</span>
+                    <h6 class="fw-bold mb-1">System Administrator</h6>
+                    <div class="small text-muted font-monospace mb-1">admin@queueless.com</div>
+                    <div class="small text-muted font-monospace mb-2">Pass: Admin@123</div>
+                    <span class="small text-secondary d-block">Full management, counters, services & live analytics.</span>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="p-3 rounded-3 bg-light border">
+                    <span class="badge bg-primary mb-2">STAFF ROLE</span>
+                    <h6 class="fw-bold mb-1">Counter Operator</h6>
+                    <div class="small text-muted font-monospace mb-1">staff@queueless.com</div>
+                    <div class="small text-muted font-monospace mb-2">Pass: Staff@123</div>
+                    <span class="small text-secondary d-block">Counter workstation to call next, serve, and recall tokens.</span>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="p-3 rounded-3 bg-light border">
+                    <span class="badge bg-secondary mb-2">CUSTOMER ROLE</span>
+                    <h6 class="fw-bold mb-1">Demo Customer</h6>
+                    <div class="small text-muted font-monospace mb-1">customer@queueless.com</div>
+                    <div class="small text-muted font-monospace mb-2">Pass: Customer@123</div>
+                    <span class="small text-secondary d-block">Book tickets, track real-time queue position on smartphone.</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Live Available Services Quick-Book -->
+    <div class="text-center mb-4">
+        <h2 class="fw-bold">Immediate Token Kiosk</h2>
+        <p class="text-muted">Click any department below to generate a live ticket right now.</p>
+    </div>
+
+    <div class="row g-4 mb-5">
+        {% for s in services %}
+        <div class="col-md-4">
+            <div class="card h-100 border-0 shadow-sm rounded-4 p-4 text-center">
+                <div class="service-prefix-badge bg-primary text-white rounded-3 mx-auto mb-3 d-flex align-items-center justify-content-center fw-bold fs-3" style="width: 56px; height: 56px;">
+                    {{ s.prefix }}
+                </div>
+                <h5 class="fw-bold mb-2">{{ s.name }}</h5>
+                <p class="text-muted small mb-3">{{ s.description or 'Inquiry and operational queue desk.' }}</p>
+                <div class="small text-muted mb-3"><i class="bi bi-clock me-1"></i> ~{{ s.estimated_time_minutes }} mins per visitor</div>
+                <a href="{{ url_for('customer.take_token', service_id=s.id) }}" class="btn btn-outline-primary rounded-pill py-2 w-100 fw-semibold">
+                    <i class="bi bi-ticket-perforated me-1"></i> Issue Token ({{ s.prefix }})
+                </a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- 3 Core Experiences -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-4">
+            <div class="card h-100 border-0 shadow-sm rounded-4">
+                <div class="card-body p-4 text-center">
+                    <div class="feature-icon bg-primary-subtle text-primary rounded-circle mb-3 mx-auto d-flex align-items-center justify-content-center" style="width: 56px; height: 56px;">
+                        <i class="bi bi-ticket-perforated fs-3"></i>
+                    </div>
+                    <h4 class="card-title fw-bold">Customer Portal</h4>
+                    <p class="card-text text-muted">
+                        Generate digital tokens remotely. Receive live audio-visual status updates, position in line, and estimated wait times.
+                    </p>
+                    <a href="{{ url_for('customer.index') }}" class="btn btn-outline-primary btn-sm rounded-pill px-4">
+                        Customer Portal <i class="bi bi-arrow-right ms-1"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card h-100 border-0 shadow-sm rounded-4">
+                <div class="card-body p-4 text-center">
+                    <div class="feature-icon bg-success-subtle text-success rounded-circle mb-3 mx-auto d-flex align-items-center justify-content-center" style="width: 56px; height: 56px;">
+                        <i class="bi bi-headset fs-3"></i>
+                    </div>
+                    <h4 class="card-title fw-bold">Staff Terminal</h4>
+                    <p class="card-text text-muted">
+                        Counter operators can call the next visitor, ring the waiting hall chime, mark statuses (serving, completed, no-show), and complete services.
+                    </p>
+                    <a href="{{ url_for('staff.index') }}" class="btn btn-outline-success btn-sm rounded-pill px-4">
+                        Staff Workstation <i class="bi bi-arrow-right ms-1"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card h-100 border-0 shadow-sm rounded-4">
+                <div class="card-body p-4 text-center">
+                    <div class="feature-icon bg-warning-subtle text-warning rounded-circle mb-3 mx-auto d-flex align-items-center justify-content-center" style="width: 56px; height: 56px;">
+                        <i class="bi bi-tv fs-3"></i>
+                    </div>
+                    <h4 class="card-title fw-bold">Public TV Screen</h4>
+                    <p class="card-text text-muted">
+                        Large waiting hall screen that synchronizes in real time via WebSockets with synthesized voice calls ("Token A-101, Counter 1").
+                    </p>
+                    <a href="{{ url_for('main.display') }}" target="_blank" class="btn btn-outline-warning btn-sm rounded-pill px-4 text-dark">
+                        Live Display <i class="bi bi-arrow-right ms-1"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

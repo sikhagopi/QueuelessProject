@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}About QueueLess{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <div class="card border-0 shadow-sm rounded-4 p-4 p-md-5">
+                <h1 class="fw-bold mb-3">About QueueLess</h1>
+                <p class="lead text-muted">
+                    QueueLess is a next-generation smart queue management system engineered for high-traffic environments, providing transparent wait estimation, digital token ticketing, and multi-counter coordination.
+                </p>
+                <hr class="my-4">
+
+                <h4 class="fw-bold mb-3">Key Technical Highlights</h4>
+                <div class="row g-4 mt-1">
+                    <div class="col-md-6">
+                        <div class="d-flex">
+                            <i class="bi bi-diagram-3-fill fs-3 text-primary me-3"></i>
+                            <div>
+                                <h6 class="fw-bold mb-1">Modular Flask Architecture</h6>
+                                <p class="text-muted small">Application factory design with decoupled Blueprints for auth, customer, staff, and admin.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="d-flex">
+                            <i class="bi bi-broadcast fs-3 text-success me-3"></i>
+                            <div>
+                                <h6 class="fw-bold mb-1">Real-Time Flask-SocketIO</h6>
+                                <p class="text-muted small">Live token callouts, TV hall display synchronization, and dynamic wait times without polling.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="d-flex">
+                            <i class="bi bi-database-check fs-3 text-info me-3"></i>
+                            <div>
+                                <h6 class="fw-bold mb-1">MySQL Persistent Storage</h6>
+                                <p class="text-muted small">Relational schema with foreign keys, transactional integrity, and service audit logs.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="d-flex">
+                            <i class="bi bi-shield-lock-fill fs-3 text-warning me-3"></i>
+                            <div>
+                                <h6 class="fw-bold mb-1">Role-Based Access Control</h6>
+                                <p class="text-muted small">Segregated permissions for Administrators, Counter Staff, and Customers with secure password hashing.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-5 text-center">
+                    <a href="{{ url_for('main.index') }}" class="btn btn-primary px-4 rounded-pill">
+                        <i class="bi bi-arrow-left me-1"></i> Back to Home
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

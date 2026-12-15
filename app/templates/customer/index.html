@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block title %}Customer Portal - QueueLess{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Header Banner -->
+    <div class="bg-primary bg-gradient text-white rounded-4 p-4 mb-4 shadow-sm">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <span class="badge bg-white text-primary mb-2 px-3 py-1 fw-bold rounded-pill">
+                    <i class="bi bi-geo-alt-fill me-1"></i> {{ centre.name if centre else 'Central Civic Centre' }}
+                </span>
+                <h2 class="fw-bold mb-1">Customer Digital Queue Portal</h2>
+                <p class="mb-0 text-white-50">Select a service below to take an instant queue token or track your progress in real time.</p>
+            </div>
+            <div class="col-md-4 text-md-end mt-3 mt-md-0">
+                <a href="{{ url_for('main.display') }}" class="btn btn-light rounded-pill px-4 fw-semibold text-primary shadow-sm" target="_blank">
+                    <i class="bi bi-tv me-1"></i> View Live TV Screen
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Active User Tokens (if any) -->
+    {% if my_tokens %}
+    <div class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-header bg-white border-0 pt-4 px-4 pb-0 d-flex justify-content-between align-items-center">
+            <h5 class="fw-bold mb-0"><i class="bi bi-clock-history text-primary me-2"></i> Your Recent Tokens</h5>
+            <span class="badge bg-light text-secondary border">{{ my_tokens|length }} Token(s)</span>
+        </div>
+        <div class="card-body p-4">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light text-muted small">
+                        <tr>
+                            <th>Token Number</th>
+                            <th>Service</th>
+                            <th>Issued At</th>
+                            <th>Status</th>
+                            <th>Counter</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for t in my_tokens %}
+                        <tr>
+                            <td>
+                                <span class="badge bg-dark fs-6 px-3 py-2 rounded-pill font-monospace fw-bold">{{ t.token_number }}</span>
+                            </td>
+                            <td><strong>{{ t.service.name }}</strong></td>
+                            <td class="text-muted small">{{ t.issued_at.strftime('%b %d, %H:%M') }}</td>
+                            <td>
+                                {% if t.status == 'PENDING' %}
+                                    <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i> Waiting</span>
+                                {% elif t.status == 'CALLED' %}
+                                    <span class="badge bg-danger animate-pulse"><i class="bi bi-megaphone-fill me-1"></i> Called!</span>
+                                {% elif t.status == 'SERVING' %}
+                                    <span class="badge bg-info text-dark"><i class="bi bi-gear-fill me-1"></i> Serving</span>
+                                {% elif t.status == 'COMPLETED' %}
+                                    <span class="badge bg-success"><i class="bi bi-check-circle-fill me-1"></i> Completed</span>
+                                {% elif t.status == 'NO_SHOW' %}
+                                    <span class="badge bg-secondary"><i class="bi bi-person-x me-1"></i> No Show</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">{{ t.status }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if t.counter %}
+                                    <span class="fw-bold text-primary">{{ t.counter.counter_number }} ({{ t.counter.name }})</span>
+                                {% else %}
+                                    <span class="text-muted small">&ndash;</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                <a href="{{ url_for('customer.live_queue', token_number=t.token_number) }}" class="btn btn-outline-primary btn-sm rounded-pill px-3 me-1">
+                                    <i class="bi bi-eye me-1"></i> Track Live
+                                </a>
+                                {% if t.status == 'PENDING' %}
+                                <form method="POST" action="{{ url_for('customer.cancel', token_id=t.id) }}" class="d-inline" onsubmit="return confirm('Cancel this queue token?');">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-2" title="Cancel Token">
+                                        <i class="bi bi-x-circle"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Service Selection Grid -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="fw-bold mb-0"><i class="bi bi-grid-fill text-primary me-2"></i> Available Services</h4>
+        <span class="text-muted small">Select a service to issue your queue token</span>
+    </div>
+
+    <div class="row g-4">
+        {% for item in service_stats %}
+        <div class="col-md-4">
+            <div class="card h-100 border-0 shadow-sm rounded-4 service-card transition-all">
+                <div class="card-body p-4 d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div class="service-prefix-badge bg-primary text-white rounded-3 d-flex align-items-center justify-content-center fw-bold fs-4" style="width: 52px; height: 52px;">
+                            {{ item.service.prefix }}
+                        </div>
+                        <span class="badge bg-light text-secondary border px-3 py-2 rounded-pill small">
+                            <i class="bi bi-people-fill text-primary me-1"></i> {{ item.waiting }} in queue
+                        </span>
+                    </div>
+
+                    <h5 class="fw-bold text-dark mb-2">{{ item.service.name }}</h5>
+                    <p class="text-muted small flex-grow-1 mb-3">{{ item.service.description or 'Standard service desk inquiry and operations.' }}</p>
+
+                    <div class="bg-light rounded-3 p-3 mb-3 border">
+                        <div class="d-flex justify-content-between text-muted small mb-1">
+                            <span><i class="bi bi-clock me-1"></i> Avg. Service Time:</span>
+                            <span class="fw-bold text-dark">{{ item.service.estimated_time_minutes }} mins</span>
+                        </div>
+                        <div class="d-flex justify-content-between text-muted small">
+                            <span><i class="bi bi-hourglass-split me-1"></i> Est. Wait Time:</span>
+                            <span class="fw-bold text-primary">{{ item.est_wait }} mins</span>
+                        </div>
+                    </div>
+
+                    <a href="{{ url_for('customer.take_token', service_id=item.service.id) }}" class="btn btn-primary rounded-pill py-2 w-100 fw-semibold">
+                        <i class="bi bi-ticket-perforated me-1"></i> Get Token ({{ item.service.prefix }})
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

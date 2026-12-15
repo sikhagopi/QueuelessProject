@@ -1,0 +1,20 @@
+# Core Web Framework
+Flask==3.0.3
+Werkzeug==3.0.3
+
+# Database & ORM
+Flask-SQLAlchemy==3.1.1
+PyMySQL==1.1.1
+cryptography==42.0.7
+
+# Authentication & Session Management
+Flask-Login==0.6.3
+
+# Real-time WebSocket Communication
+Flask-SocketIO==5.3.6
+python-socketio==5.11.2
+python-engineio==4.9.1
+simple-websocket==1.0.0
+
+# Environment Configuration
+python-dotenv==1.0.1

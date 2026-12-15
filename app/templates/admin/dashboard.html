@@ -1,0 +1,330 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Control Centre - QueueLess{% endblock %}
+
+{% block extra_css %}
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <!-- Top Header -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="fw-bold text-dark mb-0"><i class="bi bi-speedometer2 text-primary me-2"></i> Admin Management & Analytics</h3>
+            <span class="text-muted small">
+                <i class="bi bi-building me-1"></i> {{ centre.name if centre else 'System Operations' }} &bull; Live Queue Control
+            </span>
+        </div>
+        <div class="d-flex gap-2 mt-3 mt-md-0">
+            <a href="{{ url_for('admin.users') }}" class="btn btn-outline-primary rounded-pill px-3">
+                <i class="bi bi-people me-1"></i> Manage Staff & Users
+            </a>
+            <a href="{{ url_for('main.display') }}" class="btn btn-primary rounded-pill px-3 shadow-sm" target="_blank">
+                <i class="bi bi-tv me-1"></i> View Live Display
+            </a>
+        </div>
+    </div>
+
+    <!-- KPI Summary Row -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+                <span class="text-muted small fw-semibold">Tokens Issued</span>
+                <h3 class="fw-bold text-dark mb-0 mt-1">{{ total_issued }}</h3>
+                <span class="small text-muted mt-2"><i class="bi bi-calendar-check text-primary me-1"></i> Today</span>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+                <span class="text-muted small fw-semibold">Currently Waiting</span>
+                <h3 class="fw-bold text-warning mb-0 mt-1">{{ waiting_count }}</h3>
+                <span class="small text-muted mt-2"><i class="bi bi-hourglass-split text-warning me-1"></i> In Queue</span>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+                <span class="text-muted small fw-semibold">In Service</span>
+                <h3 class="fw-bold text-info mb-0 mt-1">{{ serving_count }}</h3>
+                <span class="small text-muted mt-2"><i class="bi bi-gear-wide-connected text-info me-1"></i> At Counters</span>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+                <span class="text-muted small fw-semibold">Completed</span>
+                <h3 class="fw-bold text-success mb-0 mt-1">{{ completed_count }}</h3>
+                <span class="small text-muted mt-2"><i class="bi bi-check2-all text-success me-1"></i> Finished</span>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+                <span class="text-muted small fw-semibold">No-Show</span>
+                <h3 class="fw-bold text-secondary mb-0 mt-1">{{ no_show_count }}</h3>
+                <span class="small text-muted mt-2"><i class="bi bi-person-x text-secondary me-1"></i> Unattended</span>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
+                <span class="text-muted small fw-semibold">Active Counters</span>
+                <h3 class="fw-bold text-primary mb-0 mt-1">{{ active_counters|length }}</h3>
+                <span class="small text-muted mt-2"><i class="bi bi-display text-primary me-1"></i> Ready Desks</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Analytics & Breakdown Section -->
+    <div class="row g-4 mb-4">
+        <!-- Chart: Service Volume Distribution -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-4 p-4 h-100 bg-white">
+                <h5 class="fw-bold mb-3"><i class="bi bi-pie-chart-fill text-primary me-2"></i> Service Demand Distribution</h5>
+                <div style="height: 280px; position: relative;">
+                    <canvas id="serviceChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Live Queue Status by Service -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-4 p-4 h-100 bg-white">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold mb-0"><i class="bi bi-layers-fill text-primary me-2"></i> Queue Status by Department</h5>
+                    <button class="btn btn-sm btn-outline-primary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#newServiceModal">
+                        <i class="bi bi-plus-lg me-1"></i> New Service
+                    </button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light text-muted small">
+                            <tr>
+                                <th>Prefix</th>
+                                <th>Service Name</th>
+                                <th>Avg Time</th>
+                                <th>Waiting</th>
+                                <th>Status</th>
+                                <th class="text-end">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in service_stats %}
+                            <tr>
+                                <td><span class="badge bg-primary px-2 py-1 font-monospace">{{ item.service.prefix }}</span></td>
+                                <td><strong>{{ item.service.name }}</strong></td>
+                                <td class="text-muted small">{{ item.service.estimated_time_minutes }}m</td>
+                                <td>
+                                    <span class="badge {% if item.waiting > 0 %}bg-warning text-dark{% else %}bg-light text-muted border{% endif %}">
+                                        {{ item.waiting }} in queue
+                                    </span>
+                                </td>
+                                <td>
+                                    {% if item.service.is_active %}
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle">Active</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Inactive</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end">
+                                    <form method="POST" action="{{ url_for('admin.toggle_service', service_id=item.service.id) }}" class="d-inline">
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0" title="Toggle active status">
+                                            <i class="bi bi-power"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Counters & Audit Log Row -->
+    <div class="row g-4">
+        <!-- Physical Counter Management -->
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm rounded-4 p-4 h-100 bg-white">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold mb-0"><i class="bi bi-headset text-primary me-2"></i> Service Counters</h5>
+                    <button class="btn btn-sm btn-outline-primary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#newCounterModal">
+                        <i class="bi bi-plus-lg me-1"></i> New Counter
+                    </button>
+                </div>
+                <div class="list-group list-group-flush">
+                    {% for c in active_counters %}
+                    {% set op = c.active_staff() %}
+                    <div class="list-group-item px-0 py-3 d-flex justify-content-between align-items-center border-bottom">
+                        <div class="d-flex align-items-center">
+                            <span class="badge bg-dark rounded-pill px-3 py-2 me-3 fs-6 font-monospace">{{ c.counter_number }}</span>
+                            <div>
+                                <h6 class="fw-bold mb-0 text-dark">{{ c.name }}</h6>
+                                <span class="small text-muted">
+                                    {% if op %}
+                                        <span class="text-success"><i class="bi bi-person-check-fill me-1"></i> {{ op.full_name }}</span>
+                                    {% else %}
+                                        <span class="text-muted"><i class="bi bi-dash-circle me-1"></i> Idle</span>
+                                    {% endif %}
+                                </span>
+                            </div>
+                        </div>
+                        <form method="POST" action="{{ url_for('admin.toggle_counter', counter_id=c.id) }}">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0" title="Toggle counter status">
+                                <i class="bi bi-power"></i>
+                            </button>
+                        </form>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Audit & Activity Trail -->
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm rounded-4 p-4 h-100 bg-white">
+                <h5 class="fw-bold mb-3"><i class="bi bi-clock-history text-primary me-2"></i> Real-time Activity Logs</h5>
+                <div class="table-responsive" style="max-height: 380px; overflow-y: auto;">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead class="table-light text-muted">
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>Token</th>
+                                <th>Action</th>
+                                <th>Performer</th>
+                                <th>Details</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for log in recent_logs %}
+                            <tr>
+                                <td class="text-muted">{{ log.timestamp.strftime('%H:%M:%S') }}</td>
+                                <td><span class="badge bg-dark font-monospace">{{ log.token.token_number }}</span></td>
+                                <td>
+                                    {% if 'CALLED' in log.action %}
+                                        <span class="badge bg-warning text-dark">{{ log.action }}</span>
+                                    {% elif 'COMPLETED' in log.action %}
+                                        <span class="badge bg-success">{{ log.action }}</span>
+                                    {% elif 'ISSUED' in log.action %}
+                                        <span class="badge bg-primary">{{ log.action }}</span>
+                                    {% elif 'NO_SHOW' in log.action %}
+                                        <span class="badge bg-danger">{{ log.action }}</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">{{ log.action }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ log.performer.full_name if log.performer else 'System/Guest' }}</td>
+                                <td class="text-muted text-truncate" style="max-width: 200px;">{{ log.details }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-3">No activity logs recorded yet.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: New Service -->
+<div class="modal fade" id="newServiceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold">Create New Department Service</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" action="{{ url_for('admin.create_service') }}">
+                <div class="modal-body py-3">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Service Name *</label>
+                        <input type="text" name="name" class="form-control" placeholder="e.g. Visa & Passport Services" required>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small fw-semibold">Token Prefix * (Single letter)</label>
+                            <input type="text" name="prefix" class="form-control text-uppercase" placeholder="e.g. D" maxlength="3" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label small fw-semibold">Est. Time (Minutes) *</label>
+                            <input type="number" name="estimated_time_minutes" class="form-control" value="10" min="1" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Description</label>
+                        <textarea name="description" class="form-control" rows="2" placeholder="Brief explanation of this service"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold">Create Service</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: New Counter -->
+<div class="modal fade" id="newCounterModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold">Create Service Counter Desk</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" action="{{ url_for('admin.create_counter') }}">
+                <div class="modal-body py-3">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Counter Number / Code *</label>
+                        <input type="text" name="counter_number" class="form-control text-uppercase" placeholder="e.g. C4" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Desk Name *</label>
+                        <input type="text" name="name" class="form-control" placeholder="e.g. Counter 4 - Priority Desk" required>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold">Create Counter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Chart.js Service Volume Distribution
+const ctx = document.getElementById('serviceChart').getContext('2d');
+const serviceLabels = {{ service_labels | tojson }};
+const serviceCounts = {{ service_counts | tojson }};
+
+new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+        labels: serviceLabels,
+        datasets: [{
+            data: serviceCounts.some(c => c > 0) ? serviceCounts : [1, 1, 1],
+            backgroundColor: ['#0d6efd', '#0dcaf0', '#6f42c1', '#20c997', '#fd7e14'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                position: 'bottom',
+                labels: { boxWidth: 12, padding: 15 }
+            }
+        },
+        cutout: '70%'
+    }
+});
+</script>
+{% endblock %}

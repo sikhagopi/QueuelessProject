@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Queue TV Display - QueueLess</title>
+
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700;800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-dark: #0b1120;
+            --card-dark: #1e293b;
+            --accent-blue: #38bdf8;
+            --accent-green: #4ade80;
+            --accent-amber: #fbbf24;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: #f8fafc;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .header-bar {
+            background: linear-gradient(90deg, #0f172a 0%, #1e293b 100%);
+            border-bottom: 2px solid #334155;
+        }
+
+        .counter-card {
+            background-color: var(--card-dark);
+            border: 2px solid #334155;
+            border-radius: 1.25rem;
+            transition: all 0.3s ease;
+        }
+
+        .counter-card.called-flash {
+            border-color: #f59e0b;
+            box-shadow: 0 0 45px rgba(245, 158, 11, 0.6);
+            animation: pulseCard 1s infinite alternate;
+        }
+
+        @keyframes pulseCard {
+            from { transform: scale(1); }
+            to { transform: scale(1.04); }
+        }
+
+        .token-display {
+            font-size: 4rem;
+            font-weight: 800;
+            letter-spacing: 2px;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+        }
+
+        .pulse-indicator {
+            width: 12px;
+            height: 12px;
+            background-color: #22c55e;
+            border-radius: 50%;
+            display: inline-block;
+            box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7);
+            animation: pulseGreen 1.8s infinite;
+        }
+
+        @keyframes pulseGreen {
+            0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+        }
+
+        #audioBanner {
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        #audioBanner:hover {
+            transform: scale(1.01);
+        }
+    </style>
+</head>
+<body class="d-flex flex-column justify-content-between p-3 p-md-4">
+
+    <!-- Browser Autoplay Audio Consent Banner -->
+    <div id="audioBanner" class="alert alert-warning py-3 px-4 rounded-4 shadow-sm mb-3 d-flex justify-content-between align-items-center" onclick="unlockAndTestAudio()">
+        <div class="d-flex align-items-center">
+            <i class="bi bi-volume-up-fill fs-3 text-dark me-3"></i>
+            <div>
+                <strong class="text-dark d-block">Click anywhere to enable voice & chime audio!</strong>
+                <span class="text-secondary small">Web browsers require 1 click on the page before allowing sound playback.</span>
+            </div>
+        </div>
+        <button type="button" class="btn btn-dark btn-sm rounded-pill px-3 fw-bold">
+            <i class="bi bi-play-fill me-1"></i> Enable & Test Sound
+        </button>
+    </div>
+
+    <!-- Top Header -->
+    <header class="header-bar rounded-4 px-4 py-3 mb-4 shadow-lg d-flex flex-wrap justify-content-between align-items-center">
+        <div class="d-flex align-items-center">
+            <div class="bg-primary text-white rounded-3 p-2 px-3 fw-bold fs-4 me-3">
+                <i class="bi bi-clock-history"></i>
+            </div>
+            <div>
+                <h3 class="fw-bold mb-0 text-white tracking-wide">
+                    {{ centre.name if centre else 'QueueLess Digital Display' }}
+                </h3>
+                <span class="text-white-50 small">
+                    <span class="pulse-indicator me-1"></span> Live Digital Service Queue &bull; Waiting Hall Screen
+                </span>
+            </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2 mt-3 mt-md-0">
+            <!-- Audio Voice Toggle & Test Button -->
+            <button id="testAudioBtn" class="btn btn-warning btn-sm rounded-pill px-3 fw-bold text-dark" onclick="unlockAndTestAudio()">
+                <i class="bi bi-bell-fill me-1"></i> Test Chime & Voice
+            </button>
+            <button id="audioToggleBtn" class="btn btn-outline-light btn-sm rounded-pill px-3" onclick="toggleAudio()">
+                <i class="bi bi-volume-up-fill me-1" id="audioIcon"></i> <span id="audioText">Voice: ON</span>
+            </button>
+            <button class="btn btn-outline-light btn-sm rounded-pill px-3" onclick="toggleFullScreen()">
+                <i class="bi bi-fullscreen me-1"></i> Fullscreen
+            </button>
+            <!-- Clock -->
+            <div class="text-end ps-3 border-start border-secondary">
+                <div class="fs-3 fw-bold font-mono text-warning" id="liveClock">00:00:00</div>
+                <div class="small text-white-50" id="liveDate">---</div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Live Queue Grid -->
+    <main class="flex-grow-1">
+        <div class="row g-4">
+            <!-- Serving Counters (Main Grid) -->
+            <div class="col-lg-9">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4 class="fw-bold text-white mb-0">
+                        <i class="bi bi-broadcast text-danger me-2"></i> NOW SERVING
+                    </h4>
+                    <span class="text-white-50 small">Please proceed immediately when your token is called</span>
+                </div>
+
+                <div class="row g-4" id="countersContainer">
+                    <div class="col-12 text-center py-5">
+                        <div class="spinner-border text-primary" role="status"></div>
+                        <p class="mt-2 text-white-50">Connecting to real-time display...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Waiting Queue Sidebar -->
+            <div class="col-lg-3">
+                <div class="card counter-card h-100 p-3 shadow-lg">
+                    <div class="d-flex justify-content-between align-items-center border-bottom border-secondary pb-3 mb-3">
+                        <h5 class="fw-bold text-white mb-0">
+                            <i class="bi bi-people-fill text-warning me-2"></i> NEXT IN LINE
+                        </h5>
+                        <span class="badge bg-secondary rounded-pill" id="waitingTotalBadge">0 Waiting</span>
+                    </div>
+
+                    <div id="waitingListContainer" class="d-flex flex-column gap-2 overflow-auto" style="max-height: 580px;">
+                        <div class="text-white-50 text-center py-4 small">No customers waiting.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Bottom Ticker -->
+    <footer class="mt-4 pt-3 border-top border-secondary text-center text-white-50 small">
+        <i class="bi bi-info-circle me-1"></i> Keep your digital ticket ready &bull; Audio chime and voice will call your number when ready.
+    </footer>
+
+    <!-- Socket.IO Library -->
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+
+    <script>
+        let voiceEnabled = true;
+        let audioContext = null;
+        let audioUnlocked = false;
+
+        // Initialize / resume AudioContext on user interaction
+        function getAudioContext() {
+            if (!audioContext) {
+                const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtxClass) {
+                    audioContext = new AudioCtxClass();
+                }
+            }
+            if (audioContext && audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+            return audioContext;
+        }
+
+        function unlockAndTestAudio() {
+            const ctx = getAudioContext();
+            audioUnlocked = true;
+
+            // Hide the permission banner
+            const banner = document.getElementById('audioBanner');
+            if (banner) {
+                banner.style.display = 'none';
+            }
+
+            // Play test chime and announcement
+            speakAnnouncement("A-101", "Counter 1");
+        }
+
+        // Global listener: clicking anywhere on the document unlocks audio automatically
+        document.addEventListener('click', () => {
+            getAudioContext();
+            audioUnlocked = true;
+            const banner = document.getElementById('audioBanner');
+            if (banner && banner.style.display !== 'none') {
+                banner.style.display = 'none';
+            }
+        }, { once: false });
+
+        function toggleAudio() {
+            voiceEnabled = !voiceEnabled;
+            const icon = document.getElementById('audioIcon');
+            const text = document.getElementById('audioText');
+            if (voiceEnabled) {
+                icon.className = 'bi bi-volume-up-fill me-1';
+                text.innerText = 'Voice: ON';
+                getAudioContext();
+            } else {
+                icon.className = 'bi bi-volume-mute-fill me-1';
+                text.innerText = 'Voice: OFF';
+            }
+        }
+
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen();
+            } else if (document.exitFullscreen) {
+                document.exitFullscreen();
+            }
+        }
+
+        // Live Clock
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('liveClock').innerText = now.toLocaleTimeString();
+            document.getElementById('liveDate').innerText = now.toLocaleDateString(undefined, {
+                weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'
+            });
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // Airport / Counter Chime using Web Audio API
+        function playChime() {
+            try {
+                const ctx = getAudioContext();
+                if (!ctx) return;
+
+                const now = ctx.currentTime;
+
+                // Tone 1: 587.33 Hz (D5)
+                const osc1 = ctx.createOscillator();
+                const gain1 = ctx.createGain();
+                osc1.type = 'sine';
+                osc1.frequency.setValueAtTime(587.33, now);
+                gain1.gain.setValueAtTime(0.4, now);
+                gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+                osc1.connect(gain1);
+                gain1.connect(ctx.destination);
+                osc1.start(now);
+                osc1.stop(now + 0.55);
+
+                // Tone 2: 880 Hz (A5)
+                const osc2 = ctx.createOscillator();
+                const gain2 = ctx.createGain();
+                osc2.type = 'sine';
+                osc2.frequency.setValueAtTime(880, now + 0.28);
+                gain2.gain.setValueAtTime(0.45, now + 0.28);
+                gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+                osc2.connect(gain2);
+                gain2.connect(ctx.destination);
+                osc2.start(now + 0.28);
+                osc2.stop(now + 0.95);
+            } catch (e) {
+                console.error("Audio chime error:", e);
+            }
+        }
+
+        // Select a natural female / lady announcement voice
+        function getLadyVoice() {
+            if (!('speechSynthesis' in window)) return null;
+            const voices = window.speechSynthesis.getVoices();
+            if (!voices || voices.length === 0) return null;
+
+            // Popular female voices across Windows, Edge, Chrome, macOS, and Android
+            const femaleKeywords = [
+                'zira', 'jenny', 'aria', 'samantha', 'victoria', 'karen', 'hazel',
+                'susan', 'linda', 'female', 'google us english', 'fiona',
+                'moira', 'serena', 'tessa', 'eva', 'stephanie', 'sonia', 'natasha'
+            ];
+
+            // 1. Look for English voice with female name
+            for (const kw of femaleKeywords) {
+                const found = voices.find(v => {
+                    const name = (v.name || '').toLowerCase();
+                    const lang = (v.lang || '').toLowerCase();
+                    return lang.startsWith('en') && name.includes(kw);
+                });
+                if (found) return found;
+            }
+
+            // 2. Look for any voice with female name
+            for (const kw of femaleKeywords) {
+                const found = voices.find(v => (v.name || '').toLowerCase().includes(kw));
+                if (found) return found;
+            }
+
+            // 3. Fallback to English voice
+            return voices.find(v => (v.lang || '').toLowerCase().startsWith('en')) || voices[0];
+        }
+
+        // Voice speech announcement with Chrome queue protection
+        function speakAnnouncement(tokenNumber, counterName) {
+            if (!voiceEnabled) return;
+            playChime();
+
+            setTimeout(() => {
+                if ('speechSynthesis' in window) {
+                    // Reset any pending or hung utterances
+                    window.speechSynthesis.cancel();
+
+                    const cleanToken = tokenNumber.replace('-', ' ');
+                    const text = `Attention please: Token ${cleanToken}, please proceed to ${counterName}.`;
+                    const utterance = new SpeechSynthesisUtterance(text);
+                    utterance.rate = 0.88;
+                    utterance.pitch = 1.15; // Natural clear feminine pitch
+                    utterance.volume = 1.0;
+
+                    const ladyVoice = getLadyVoice();
+                    if (ladyVoice) {
+                        utterance.voice = ladyVoice;
+                    }
+
+                    window.speechSynthesis.speak(utterance);
+                }
+            }, 650);
+        }
+
+        // Preload voices
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.onvoiceschanged = () => {
+                window.speechSynthesis.getVoices();
+            };
+        }
+
+        // Fetch & Render Display Data
+        function fetchDisplayData() {
+            fetch('/api/display-data')
+                .then(res => res.json())
+                .then(data => {
+                    renderCounters(data.counters);
+                    renderWaiting(data.waiting);
+                })
+                .catch(err => console.error("Display sync error:", err));
+        }
+
+        function renderCounters(counters) {
+            const container = document.getElementById('countersContainer');
+            if (!counters || counters.length === 0) {
+                container.innerHTML = '<div class="col-12 text-center text-white-50 py-5">No active service counters found.</div>';
+                return;
+            }
+
+            container.innerHTML = counters.map(c => {
+                const isCalled = (c.status === 'CALLED');
+                const isServing = (c.status === 'SERVING');
+                const badgeColor = isCalled ? 'bg-danger text-white' : (isServing ? 'bg-info text-dark' : 'bg-secondary text-white');
+                const statusLabel = isCalled ? 'CALLED' : (isServing ? 'SERVING' : 'IDLE');
+
+                return `
+                <div class="col-md-6 col-xl-4">
+                    <div class="counter-card p-4 text-center ${isCalled ? 'called-flash' : ''}" id="counterCard_${c.counter_id}">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="badge bg-primary fs-6 px-3 py-2 rounded-pill font-mono">${c.counter_number}</span>
+                            <span class="badge ${badgeColor} px-3 py-1 rounded-pill small fw-bold">${statusLabel}</span>
+                        </div>
+
+                        <div class="text-white-50 small mt-1 text-truncate">${c.counter_name}</div>
+                        <div class="text-white-50 small mb-2 text-truncate">${c.service_name}</div>
+
+                        <div class="token-display font-mono ${c.token_number !== '---' ? 'text-warning' : 'text-secondary'}">
+                            ${c.token_number}
+                        </div>
+
+                        <div class="border-top border-secondary pt-2 mt-2 text-white-50 small">
+                            ${c.customer_name ? `<i class="bi bi-person me-1"></i> ${c.customer_name}` : 'Awaiting Next Call'}
+                        </div>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        function renderWaiting(waiting) {
+            const container = document.getElementById('waitingListContainer');
+            const badge = document.getElementById('waitingTotalBadge');
+
+            badge.innerText = `${waiting.length} Waiting`;
+
+            if (!waiting || waiting.length === 0) {
+                container.innerHTML = '<div class="text-white-50 text-center py-4 small"><i class="bi bi-check-circle text-success fs-3 d-block mb-1"></i>No customers waiting.</div>';
+                return;
+            }
+
+            container.innerHTML = waiting.map((w, idx) => `
+                <div class="d-flex justify-content-between align-items-center p-2 px-3 rounded-3 bg-dark border border-secondary">
+                    <div class="d-flex align-items-center">
+                        <span class="text-white-50 font-mono me-3 small">#${idx + 1}</span>
+                        <div>
+                            <span class="fw-bold font-mono text-warning fs-5">${w.token_number}</span>
+                            <div class="text-white-50 small text-truncate" style="max-width: 140px;">${w.service_name}</div>
+                        </div>
+                    </div>
+                    <span class="badge bg-secondary-subtle text-light rounded-pill small">${w.prefix}</span>
+                </div>
+            `).join('');
+        }
+
+        // WebSockets
+        const socket = io();
+        socket.on('connect', () => {
+            socket.emit('join_centre_room', { centre_id: 1 });
+            fetchDisplayData();
+        });
+
+        socket.on('queue_updated', () => {
+            fetchDisplayData();
+        });
+
+        socket.on('token_called', (data) => {
+            fetchDisplayData();
+            speakAnnouncement(data.token_number, data.counter_name);
+        });
+
+        // Periodic Fallback Sync every 5s
+        setInterval(fetchDisplayData, 5000);
+    </script>
+</body>
+</html>

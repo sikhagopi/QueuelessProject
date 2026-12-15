@@ -1,0 +1,253 @@
+{% extends "base.html" %}
+
+{% block title %}Counter Workstation - {{ counter.counter_number }} - QueueLess{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+    <!-- Top Station Header Bar -->
+    <div class="card border-0 shadow-sm rounded-4 p-3 mb-4 bg-white">
+        <div class="d-flex flex-wrap align-items-center justify-content-between">
+            <div class="d-flex align-items-center mb-2 mb-md-0">
+                <div class="bg-primary text-white rounded-3 px-3 py-2 fw-bold fs-4 me-3">
+                    {{ counter.counter_number }}
+                </div>
+                <div>
+                    <h5 class="fw-bold mb-0 text-dark">{{ counter.name }}</h5>
+                    <span class="text-muted small">
+                        <i class="bi bi-person-badge me-1"></i> Operator: <strong>{{ current_user.full_name }}</strong>
+                        <span class="mx-2">&bull;</span>
+                        <i class="bi bi-geo-alt me-1"></i> {{ centre.name if centre else 'Main Centre' }}
+                    </span>
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                <a href="{{ url_for('main.display') }}" class="btn btn-outline-secondary btn-sm rounded-pill px-3" target="_blank">
+                    <i class="bi bi-tv me-1"></i> Open TV Screen
+                </a>
+                <form method="POST" action="{{ url_for('staff.release_counter') }}" onsubmit="return confirm('Close your counter workstation for today?');">
+                    <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3">
+                        <i class="bi bi-box-arrow-right me-1"></i> Close Station
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Left: Active Serving Terminal -->
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold mb-0"><i class="bi bi-broadcast-pin text-primary me-2"></i> Current Serving Terminal</h5>
+                    <span class="badge bg-light text-secondary border px-3 py-1 rounded-pill">
+                        <span class="pulse-dot me-1"></span> Live Workstation
+                    </span>
+                </div>
+
+                {% if active_token %}
+                <div class="p-4 rounded-4 border text-center mb-4 {% if active_token.status == 'CALLED' %}bg-warning-subtle border-warning{% else %}bg-info-subtle border-info{% endif %}">
+                    <span class="badge bg-white text-dark border px-3 py-1 rounded-pill fw-bold text-uppercase mb-2">
+                        {{ active_token.service.name }}
+                    </span>
+
+                    <div class="text-muted small">CURRENT TOKEN</div>
+                    <h1 class="display-2 fw-bold text-dark font-monospace my-2">
+                        {{ active_token.token_number }}
+                    </h1>
+
+                    <div class="mb-3">
+                        {% if active_token.status == 'CALLED' %}
+                            <span class="badge bg-danger fs-6 px-4 py-2 rounded-pill animate-pulse">
+                                <i class="bi bi-megaphone-fill me-1"></i> CALLED &ndash; Awaiting Customer Arrival
+                            </span>
+                        {% elif active_token.status == 'SERVING' %}
+                            <span class="badge bg-primary fs-6 px-4 py-2 rounded-pill">
+                                <i class="bi bi-gear-wide-connected me-1"></i> IN SERVICE
+                            </span>
+                        {% endif %}
+                    </div>
+
+                    <div class="row g-3 justify-content-center text-muted small mt-2 pt-2 border-top">
+                        <div class="col-auto">
+                            <i class="bi bi-person me-1"></i> Customer: <strong>{{ active_token.customer_name or 'Visitor' }}</strong>
+                        </div>
+                        {% if active_token.customer_phone %}
+                        <div class="col-auto">
+                            <i class="bi bi-telephone me-1"></i> {{ active_token.customer_phone }}
+                        </div>
+                        {% endif %}
+                        <div class="col-auto">
+                            <i class="bi bi-clock me-1"></i> Called: {{ active_token.called_at.strftime('%H:%M:%S') if active_token.called_at else 'Just now' }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Staff Action Control Buttons -->
+                <div class="d-grid gap-2">
+                    <div class="row g-2">
+                        <div class="col-md-6">
+                            <form method="POST" action="{{ url_for('staff.recall', token_id=active_token.id) }}">
+                                <button type="submit" class="btn btn-warning w-100 py-3 rounded-pill fw-bold text-dark shadow-sm">
+                                    <i class="bi bi-bell-fill me-2 fs-5"></i> Recall / Ring Bell
+                                </button>
+                            </form>
+                        </div>
+                        <div class="col-md-6">
+                            {% if active_token.status == 'CALLED' %}
+                            <form method="POST" action="{{ url_for('staff.start_serving', token_id=active_token.id) }}">
+                                <button type="submit" class="btn btn-info w-100 py-3 rounded-pill fw-bold text-white shadow-sm">
+                                    <i class="bi bi-play-circle-fill me-2 fs-5"></i> Start Serving
+                                </button>
+                            </form>
+                            {% else %}
+                            <button type="button" class="btn btn-success w-100 py-3 rounded-pill fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#completeModal">
+                                <i class="bi bi-check-circle-fill me-2 fs-5"></i> Complete Service
+                            </button>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mt-1">
+                        {% if active_token.status == 'CALLED' %}
+                        <div class="col-md-6">
+                            <form method="POST" action="{{ url_for('staff.no_show', token_id=active_token.id) }}" onsubmit="return confirm('Mark customer as No-Show?');">
+                                <button type="submit" class="btn btn-outline-secondary w-100 py-2 rounded-pill">
+                                    <i class="bi bi-person-x me-1"></i> Customer No-Show
+                                </button>
+                            </form>
+                        </div>
+                        <div class="col-md-6">
+                            <button type="button" class="btn btn-success w-100 py-2 rounded-pill fw-semibold" data-bs-toggle="modal" data-bs-target="#completeModal">
+                                <i class="bi bi-check-circle me-1"></i> Complete
+                            </button>
+                        </div>
+                        {% else %}
+                        <div class="col-12">
+                            <form method="POST" action="{{ url_for('staff.call_next') }}">
+                                <button type="submit" class="btn btn-primary w-100 py-3 rounded-pill fw-bold shadow-sm">
+                                    <i class="bi bi-arrow-right-circle-fill me-2 fs-5"></i> Complete & Call Next Customer
+                                </button>
+                            </form>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                {% else %}
+                <!-- Empty Counter State -->
+                <div class="text-center py-5 my-auto bg-light rounded-4 border">
+                    <div class="text-muted mb-3 fs-1"><i class="bi bi-cup-hot"></i></div>
+                    <h4 class="fw-bold text-dark mb-1">Counter Idle</h4>
+                    <p class="text-muted small mb-4">No customer is currently called to this counter.</p>
+
+                    <form method="POST" action="{{ url_for('staff.call_next') }}">
+                        <button type="submit" class="btn btn-primary btn-lg rounded-pill px-5 py-3 fw-bold shadow">
+                            <i class="bi bi-megaphone-fill me-2"></i> CALL NEXT CUSTOMER
+                        </button>
+                    </form>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Right: Live Waiting Queue List -->
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm rounded-4 p-4 h-100 d-flex flex-column">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold mb-0">
+                        <i class="bi bi-people-fill text-primary me-2"></i> Waiting Queue
+                        <span class="badge bg-primary rounded-pill ms-1">{{ waiting_tokens|length }}</span>
+                    </h5>
+                    <form method="POST" action="{{ url_for('staff.call_next') }}">
+                        <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3" {% if not waiting_tokens %}disabled{% endif %}>
+                            <i class="bi bi-telephone-forward me-1"></i> Call Next
+                        </button>
+                    </form>
+                </div>
+
+                <div class="flex-grow-1 overflow-auto" style="max-height: 420px;">
+                    {% if waiting_tokens %}
+                    <div class="list-group list-group-flush">
+                        {% for t in waiting_tokens %}
+                        <div class="list-group-item px-3 py-3 border rounded-3 mb-2 d-flex justify-content-between align-items-center">
+                            <div>
+                                <span class="badge bg-dark fs-6 rounded-pill font-monospace px-3 py-1 me-2">{{ t.token_number }}</span>
+                                <strong class="text-dark">{{ t.service.name }}</strong>
+                                <div class="text-muted small mt-1">
+                                    <i class="bi bi-person me-1"></i> {{ t.customer_name or 'Visitor' }}
+                                    <span class="mx-1">&bull;</span>
+                                    <i class="bi bi-clock me-1"></i> {{ t.issued_at.strftime('%H:%M:%S') }}
+                                </div>
+                            </div>
+                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1 rounded-pill small">
+                                Wait #{{ loop.index }}
+                            </span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="text-center py-5 text-muted">
+                        <i class="bi bi-check2-circle fs-1 text-success mb-2 d-block"></i>
+                        <p class="mb-0 fw-semibold">No customers waiting right now.</p>
+                        <span class="small text-muted">New tokens booked by customers will show up here live.</span>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Today's Completed Summary -->
+                <div class="pt-3 mt-3 border-top d-flex justify-content-between align-items-center small text-muted">
+                    <span><i class="bi bi-check2-all text-success me-1"></i> Served Today: <strong>{{ completed_today|length }}</strong></span>
+                    <span>Ready for next batch</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Complete Service Modal -->
+{% if active_token %}
+<div class="modal fade" id="completeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold">Complete Service - {{ active_token.token_number }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" action="{{ url_for('staff.complete', token_id=active_token.id) }}">
+                <div class="modal-body py-3">
+                    <p class="text-muted small">Add any resolution notes or customer remarks before finishing.</p>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Service Notes (Optional)</label>
+                        <textarea name="notes" class="form-control rounded-3" rows="3" placeholder="e.g. Documents verified and returned to customer."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success rounded-pill px-4 fw-bold">
+                        <i class="bi bi-check-lg me-1"></i> Confirm & Complete
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Real-time synchronization
+const socket = io();
+socket.on('connect', () => {
+    socket.emit('join_centre_room', { centre_id: 1 });
+});
+
+// Auto-refresh workstation queue when queue state updates
+socket.on('queue_updated', () => {
+    // Reload page to reflect live queue changes seamlessly
+    window.location.reload();
+});
+</script>
+{% endblock %}
